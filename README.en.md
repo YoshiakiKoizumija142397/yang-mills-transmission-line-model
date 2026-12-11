@@ -169,3 +169,30 @@ $$
 * **Google Gemini** — Algebraic structuring, mathematical-physics formulation assistance, open proof problem framing, and English translation
 
 This manuscript and repository (`yang-mills-transmission-line-model`) represent a collaborative research draft co-authored by **Yoshiaki Koizumi (小泉 嘉章)** and **Google Gemini** through AI-assisted specification and mathematical modeling.
+
+
+## Intuitive Explanation: Mass Generation via Confinement in Ultra-Small Spaces
+
+The simplest core intuition of this model is that **mass emerges when massless light (waves) is confined in an ultra-small space**.
+
+### 1. Why Does "Confinement" Generate Mass? (Role of Wavelength and Frequency)
+* Even when light or a wave has zero mass, confining it within a very small region forces the **wavelength $\lambda$** of modes fitting inside that region to become short.
+* From the wave relation $c = \lambda\nu$, a shorter wavelength $\lambda$ corresponds to a higher **frequency $\nu$**, increasing energy via $E = h\nu$.
+* In the nonlinear transmission-line and cutoff-cavity analogy, impedance mismatch and reflection/evanescent decay localize wave energy so it cannot propagate freely as a massless free mode, yielding a positive minimum energy threshold (a mass gap $\Delta > 0$).
+
+### 2. Representative Numbers at the Hydrogen Nucleus (Proton) Scale
+Using the proton (hydrogen nucleus) scale as a reference point, the characteristic scales are summarized below:
+
+| Quantity | Representative Scale | Notes / Intuition |
+| :--- | :--- | :--- |
+| **Confinement Size** | $\sim 0.85\text{--}1\text{ fm}$ ($10^{-15}\text{ m}$) | Comparable to proton charge radius ($\sim 0.84\text{--}0.88\text{ fm}$); roughly $1/100{,}000$ of an atomic size ($\sim 0.1\text{ nm} = 10^{-10}\text{ m}$) |
+| **Wavelength Scale** | $\sim 1.3\text{ fm}$ (via $hc \approx 1240\text{ MeV}\cdot\text{fm}$) | Femtometer-scale short wavelength |
+| **Frequency Scale** | $\sim 2.3 \times 10^{23}\text{ Hz}$ | Far above visible light ($\sim 500\text{ nm}$, $\sim 5\text{--}6 \times 10^{14}\text{ Hz}$) |
+| **Mass-Energy Equivalent** | $\sim 938\text{ MeV}$ ($\sim 1.67 \times 10^{-27}\text{ kg}$) | Roughly $3.7 \times 10^8$ times a single visible-light photon ($\sim 2.5\text{ eV}$) |
+
+### 3. Interpreting "Few-Percent to Tens-of-Percent Differences" from Experiments
+Comparing a simplified transmission-line / resonant model with experimental measurements (such as proton radius around $0.85\text{ fm}$ or mass around $938\text{ MeV}$) can show differences on the order of a few percent to tens of percent. These discrepancies primarily reflect:
+
+* **Boundary Conditions and Geometric Factors:** Dimensionality, geometry, and boundary conditions introduce factors such as $\pi$, $2$, or mode-counting constants that can shift numerical estimates by tens of percent.
+* **Idealized Model vs. Full Many-Body Dynamics:** This draft idealizes the physical mechanism for clarity and intuition, whereas real hadrons involve intricate multi-parton non-Abelian dynamics.
+* **Evaluation Focus at the Draft Stage:** In an early exploratory draft (`v0.1.0-draft` stage), capturing the right order of magnitude ($10^{-15}\text{ m}$, femtometers), articulating the confinement-to-gap mechanism clearly, and explaining the sources of discrepancy take priority over fine-tuned numerical matching.
