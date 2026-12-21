@@ -3,8 +3,21 @@
 
 > **Status:** Exploratory personal research draft (`v0.2.0-draft`) / MIT License  
 > **Authors:** Yoshiaki Koizumi (SWL: `JA142397` / GitHub: `YoshiakiKoizumija142397`), co-drafted with Google Gemini  
-> **Major Revisions (v0.2.0):** Added an effective correspondence table between Yang–Mills fields and nonlinear transmission lines, explicitly derived the cutoff angular frequency $\omega_c$ from the transverse wavenumber $k_\perp$, clarified the distinction between the Compton wavelength and confinement box size (boundary-condition coefficients), and refined the reflection/transmission conservation law and equivalent-circuit units  
+> **Major Revisions (v0.2.0):** Added an effective correspondence table between Yang–Mills fields and nonlinear transmission lines, explicitly derived the cutoff angular frequency $\omega_c$ from the transverse wavenumber $k_\perp$, clarified the distinction between the Compton wavelength and confinement box size (boundary-condition coefficients), refined the reflection/transmission conservation law and equivalent-circuit units, and added the verification script `scripts/verify-cutoff.js` with its code walkthrough and measured output (Appendix A)  
 > **Japanese version:** [README.md](./README.md)
+
+---
+
+## Repository Structure
+
+```text
+yang-mills-transmission-line-model/
+├── LICENSE                    # MIT License
+├── README.md                  # Japanese draft (including Appendix A)
+├── README.en.md               # English draft (this file, including Appendix A)
+└── scripts/
+    └── verify-cutoff.js       # Numerical verification script for Section 5.2.2 (zero dependencies)
+```
 
 ---
 
@@ -17,7 +30,7 @@ The simplest and most important conclusion we reached in this draft fits in a si
 We usually think of "weight (mass)" as something bolted onto an object from the very beginning.  
 In microscopic physics, however, **even waves that are inherently massless (like energy waves of light) become trapped bundles of energy when squeezed tightly into a tiny space—and that trapped energy itself manifests as 'mass.'**
 
-*In this README, **Part 1 (Chapters 1–4)** presents an intuitive explanation accessible to high school seniors, while **Chapter 5 onward** collects the mathematical formulation using calculus, tensors, and partial differential equations. Because the equations from Chapter 5 onward are aimed at university-level physics and mathematics, high school readers are welcome to enjoy Chapters 1–4 first.*
+*In this README, **Part 1 (Chapters 1–4)** presents an intuitive explanation accessible to high school seniors, **Chapter 5** collects the mathematical formulation using calculus, tensors, and partial differential equations, and **Appendix A** documents the purpose, JavaScript code walkthrough, and verified output of the accompanying numerical check script. High school readers are welcome to enjoy Chapters 1–4 first (along with Section A.1 in Appendix A).*
 
 ---
 
@@ -228,8 +241,133 @@ $$\nu_{\mathrm{ref}} = \frac{c}{\lambda_{\mathrm{ref}}} = \frac{m_p c^2}{h} \app
 The nonlinear transmission-line, resonance, and effective-mass formulas in this draft provide physical intuition and order-of-magnitude estimates. A rigorous proof of the $SU(N)$ Yang–Mills mass gap in four-dimensional Euclidean/Minkowski spacetime must establish the following:
 
 1. **Axioms of Constructive Quantum Field Theory:** Construct correlation functions (Schwinger functions $S_n(x_1, \dots, x_n)$) in 4D spacetime and prove they satisfy the Osterwalder–Schrader axioms (reflection positivity, Euclidean invariance, cluster decomposition, etc.).
-2. **Spectral Gap of the Hamiltonian:** For the self-adjoint Hamiltonian $\hat{H}$ on the physical Hilbert space $\mathcal{H}$ with vacuum state $|\Omega\rangle$ ($\hat{H}|\Omega\rangle = E_0|\Omega\rangle$), prove a strict lower bound $\Delta = \inf \mathrm{Spec}(\hat{H}\vert_{\mathcal{H}_{\perp}}) - E_0 > 0$.
+2. **Spectral Gap of the Hamiltonian:** For the self-adjoint Hamiltonian $\hat{H}$ on the physical Hilbert space $\mathcal{H}$ with vacuum state $|\Omega\rangle$ ($\hat{H}\vert{}\Omega\rangle = E_0\vert{}\Omega\rangle$), prove a strict lower bound $\Delta = \inf \mathrm{Spec}(\hat{H}\vert_{\mathcal{H}_{\perp}}) - E_0 > 0$.
 3. **Continuum Limit and Non-Perturbative Confinement:** Show that taking the continuum limit (lattice spacing $a \to 0$) and infinite-volume limit from a lattice regularization preserves renormalization-group scaling, confinement, and a strictly positive gap $\Delta > 0$.
+
+---
+
+## Appendix A: Numerical Verification Script for Section 5.2.2 ([scripts/verify-cutoff.js](./scripts/verify-cutoff.js))
+
+### A.1 What Does This Script Verify?
+
+In short, this is a **sanity-check and cross-verification tool** to confirm that the "mass from confinement" model presented in this draft contains no arithmetic mistakes, unit mismatches, or internal contradictions. Using standard Node.js with zero external dependencies, it checks three points:
+
+1. **Does the energy scale land in the right ballpark? (`[1]`):**  
+   Confining a wave to a radius of `1 fm` should produce a minimum energy barrier in the **hundreds-of-MeV hadronic range (`363–620 MeV`)**, matching the hand calculations in Section 5.2.2 rather than the atomic or macroscopic scale.
+2. **Are waves below the barrier truly trapped? (`[2]`):**  
+   Below the cutoff (`363.32 MeV`), waves decay rapidly with distance (e.g., at `ratio = 0.00`, amplitude drops to ~16% within just `1 fm`). Only above the threshold do they switch to propagating waves.
+3. **Is the "electrical cable" analogy mathematically consistent? (`[3]`):**  
+   Starting from the electromagnetic vacuum constants ($\mu_0,\; \varepsilon_0,\; Z_0$), strengthening the confining wall ($\mu_r \to \infty,\; \varepsilon_r = 1/\mu_r \to 0$) keeps light speed constant, drives the reflection coefficient $\Gamma$ toward total reflection (`1.0`), leaves the cutoff energy (`363.32 MeV`) invariant, and confirms all algebraic round-trips match within double-precision rounding (~$10^{-16}$).
+
+> **Scope note (what this script does *not* prove):**  
+> The tube radius ($R_0 = 1\text{ fm}$) is supplied as an external input to verify the consistency of the equations. This script does **not** prove how pure Yang–Mills self-interaction dynamically creates a finite wall of size $R_0$ without external boundaries (the open problem outlined in Section 5.4).
+
+### A.2 JavaScript Structure and Code Walkthrough
+
+[`scripts/verify-cutoff.js`](./scripts/verify-cutoff.js) is deliberately kept flat and readable so that both physicists and software engineers can trace every constant and unit conversion directly:
+
+| Code Block / Symbol | Role & Calculation | Design Rationale & Physical Basis |
+| :--- | :--- | :--- |
+| `"use strict";`, zero dependencies | Runs on plain Node.js built-ins only | No `npm install` needed; anyone can clone and reproduce the output |
+| Physical constants (`C`, `H`, `HBAR`, `MEV_TO_J`, `FM`, `HBAR_C_MEV_FM`) | Post-2019 SI exact base values (`c`, `h`, `e`) written as plain numeric literals | Avoids JavaScript numeric separators (`_`) to prevent digit-reading mistakes and simplify porting to other languages |
+| EM vacuum constants (`MU_0`, `EPS_0`, `Z0`) | `MU_0 = 4 * Math.PI * 1e-7`, `EPS_0 = 1 / (MU_0 * C * C)`, `Z0 = Math.sqrt(MU_0 / EPS_0)` | Uses electromagnetic symbols instead of circuit names (`L0`/`C0`) to avoid confusion. Since experimental $\mu_0, \varepsilon_0$ carry ~9–10 significant digits, IEEE 754 double precision (~15–17 digits) provides ample headroom |
+| CLI parsing & validation (`R0_fm`, `beta`, `mu_r`) | Reads `[R0_fm] [beta=v_ph/c] [mu_r]` from `process.argv.slice(2)` (defaults: `1.0, 1.0, 1.0`) | Rejects non-finite or non-positive inputs via `Number.isFinite`; enforces `eps_r = 1 / (beta * beta * mu_r)` so phase velocity stays fixed at $v_{\mathrm{ph}} = \beta c$ |
+| `relError(a, b)` helper | Computes `Math.abs(a - b) / Math.abs(b)` | Automates inverse-formula sanity checks against double-precision rounding (~$10^{-16}$) |
+| `MODES` array & Section `[1]` | Stores eigenvalues $x = k_\perp R_0$ ($\mathrm{TE}_{11}$: `1.841183781340659`, $\mathrm{TM}_{01}$: `2.404825557695773`, 1D slab: `Math.PI`) and outputs $\omega_c, f_c, \hbar\omega_c, \xi_0$ | Checks that for $\beta = 1$, the zero-frequency decay length $\xi_0 = 1/k_\perp$ matches the reduced Compton wavelength $\bar{\lambda}_C = \hbar c / (\hbar\omega_c)$ |
+| `ratios` sweep & Section `[2]` | Sweeps `omega/omega_c = [0.0, 0.5, 0.9, 0.99, 1.0, 1.2, 1.5, 2.0]` for $\mathrm{TE}_{11}$ across three branches | Reports $\kappa, \xi = 1/\kappa$, and $e^{-\kappa \cdot 1\mathrm{fm}}$ for `r < 1` (cutoff), boundary values at `r === 1`, and real wavenumber $k$ for `r > 1` (propagating) |
+| Equivalent circuit & color-dielectric sweep (Section `[3]`) | Scales vacuum constants to $\mu_{\mathrm{eff}} = \mu_r \mu_0$, $\varepsilon_{\mathrm{eff}} = \varepsilon_r \varepsilon_0$, mapping to $L_{\mathrm{eff}}, C_{\mathrm{eff}}, L_p$ at $g = 1$ | Verifies four round-trip checks (`v_ph`, `Z_eff`, `omega_c`, `k_perp`) and sweeps `MU_R_SWEEP = [1, 10, 100, 1000, 1000000]` under $\mu_r \varepsilon_r = 1$ to show $\Gamma \to +1$ with invariant `Ec [MeV]` |
+
+The core constants and electromagnetic-to-transmission-line mapping read as follows:
+
+```js
+// Physical constants (no numeric separators; 2019 SI baseline)
+const C = 299792458; // speed of light [m/s]
+const H = 6.62607015e-34; // Planck constant [J·s]
+const HBAR = H / (2 * Math.PI); // reduced Planck constant [J·s]
+const MEV_TO_J = 1.602176634e-13; // 1 MeV [J]
+const FM = 1e-15; // 1 fm [m]
+
+// Electromagnetic vacuum constants (U(1) free space)
+const MU_0 = 4 * Math.PI * 1e-7; // vacuum permeability [H/m] (9-10 digits match post-2019 SI)
+const EPS_0 = 1 / (MU_0 * C * C); // vacuum permittivity [F/m]
+const Z0 = Math.sqrt(MU_0 / EPS_0); // free-space wave impedance [ohm]
+
+// Effective medium constants -> distributed line parameters for unit geometric factor g = 1
+const mu_eff = mu_r * MU_0;
+const eps_eff = eps_r * EPS_0;
+const L_eff = mu_eff; // [H/m]
+const C_eff = eps_eff; // [F/m]
+const L_p = L_eff / (te11.kPerp_mInv * te11.kPerp_mInv); // shunt inductance [H·m]
+```
+
+### A.3 Usage
+
+Run from the repository root in PowerShell (or any shell):
+
+```powershell
+# Default parameters (R0 = 1.0 fm, v_ph = c, mu_r = 1.0)
+node scripts/verify-cutoff.js
+
+# Custom radius example (R0 = 0.84 fm, v_ph = c, mu_r = 1.0)
+node scripts/verify-cutoff.js 0.84
+
+# Custom radius and phase velocity example (R0 = 1.0 fm, v_ph = 0.8 c, mu_r = 1.0)
+node scripts/verify-cutoff.js 1.0 0.8
+
+# Color-dielectric relative permeability example (R0 = 1.0 fm, v_ph = c, mu_r = 100 -> eps_r = 0.01)
+node scripts/verify-cutoff.js 1.0 1.0 100
+```
+
+### A.4 Verified Output (Node.js `v26.15.1` / Default: `R0 = 1.0 fm`, `v_ph = c`, `mu_r = 1.0`)
+
+```text
+=== Yang-Mills NLTL v0.2.0-draft | Section 5.2.2 Verification ===
+Input: R0 = 1.0000 fm, v_ph/c = 1.0000, mu_r = 1.0000, hbar*c = 197.326980 MeV·fm
+
+[1] Cutoff quantities and zero-frequency decay length (omega -> 0)
+Mode                k_perp [fm^-1]  omega_c [rad/s]     f_c [Hz]   Ec [MeV]  xi_0 [fm]     relErr
+TE11 (circular)             1.8412       5.5197e+23   8.7849e+22     363.32     0.5431    0.00e+0
+TM01 (circular)             2.4048       7.2095e+23   1.1474e+23     474.54     0.4158    0.00e+0
+1D slab (width R0)          3.1416       9.4183e+23   1.4990e+23     619.92     0.3183    0.00e+0
+
+[2] Dispersion relation sweep (base: TE11 (circular), Ec = 363.32 MeV)
+ratio  regime        E [MeV]  k [fm^-1]  kappa [fm^-1]    xi [fm]  exp(-kappa*1fm)
+ 0.00  cutoff           0.00          -         1.8412     0.5431         1.586e-1
+ 0.50  cutoff         181.66          -         1.5945     0.6272         2.030e-1
+ 0.90  cutoff         326.98          -         0.8026     1.2460         4.482e-1
+ 0.99  cutoff         359.68          -         0.2597     3.8501         7.713e-1
+ 1.00  threshold      363.32     0.0000         0.0000   Infinity         1.000e+0
+ 1.20  propagating    435.98     1.2213              -          -                -
+ 1.50  propagating    544.97     2.0585              -          -                -
+ 2.00  propagating    726.63     3.1890              -          -                -
+
+[3] EM vacuum constants (mu_0, eps_0, Z0) and color-dielectric ratios
+  U(1) vacuum constants: mu_0 = 1.2566e-6 H/m, eps_0 = 8.8542e-12 F/m, Z0 = sqrt(mu_0/eps_0) = 376.7303 ohm
+  Active medium (input): mu_r = 1.0000, eps_r = 1.0000 (mu_r*eps_r = 1.0000)
+    mu_eff  = mu_r * mu_0         = 1.2566e-6 H/m
+    eps_eff = eps_r * eps_0       = 8.8542e-12 F/m
+    L_eff   = mu_eff (g = 1)      = 1.2566e-6 H/m
+    C_eff   = eps_eff (g = 1)     = 8.8542e-12 F/m
+    Z_eff   = sqrt(L_eff/C_eff)   = 376.7303 ohm (Z_eff/Z0 = 1.0000)
+    L_p     = L_eff / k_perp^2    = 3.7069e-37 H·m
+    relErr: v_ph=0.00e+0, Z_eff=0.00e+0, omega_c=1.22e-16, k_perp=0.00e+0
+
+  Color-dielectric sweep (Lorentz-invariant vacuum: mu_r * eps_r = 1, v_ph = c)
+       mu_r      eps_r   Z_eff/Z0  Z_eff [ohm]     Gamma  Ec [MeV]
+       1e+0       1e+0       1e+0     3.767e+2  0.000000    363.32
+       1e+1       1e-1       1e+1     3.767e+3  0.818182    363.32
+       1e+2       1e-2       1e+2     3.767e+4  0.980198    363.32
+       1e+3       1e-3       1e+3     3.767e+5  0.998002    363.32
+       1e+6       1e-6       1e+6     3.767e+8  0.999998    363.32
+```
+
+*Note: Running with `mu_r = 100` (`node scripts/verify-cutoff.js 1.0 1.0 100`) yields `eps_r = 0.0100`, `mu_eff = 1.2566e-4 H/m`, `eps_eff = 8.8542e-14 F/m`, `Z_eff = 37673.0313 ohm` (`Z_eff/Z0 = 100.0000`), `L_p = 3.7069e-35 H·m`, and `relErr: v_ph=0.00e+0, Z_eff=1.93e-16, omega_c=1.22e-16, k_perp=0.00e+0` — consistent within double-precision rounding (on the order of $10^{-16}$).*
+
+### A.5 Key Observations
+
+- Section `[1]` reproduces the illustrative cutoff energies from Section 5.2.2 (`TE11`: ~`363 MeV`, `TM01`: ~`475 MeV`, `1D slab`: ~`620 MeV`), and confirms that the zero-frequency decay length $\xi_0 = 1/k_\perp$ matches the reduced Compton wavelength $\bar{\lambda}_C = \hbar c / (\hbar\omega_c)$.
+- Section `[2]` shows the transition across the cutoff threshold: for `ratio < 1`, the decay length $\xi$ grows as $\omega \to \omega_c$, diverges at `ratio = 1.00`, and transitions into a real propagating wavenumber $k$ for `ratio > 1`.
+- In Section `[3]`, `mu_0`, `eps_0`, and `Z0 = sqrt(mu_0/eps_0)` (~`376.7303 ohm`) are the fundamental electromagnetic ($U(1)$ free-space) vacuum constants. Scaling them by the relative ratios ($\mu_r,\; \varepsilon_r$) gives the effective medium constants $\mu_{\mathrm{eff}} = \mu_r \mu_0$ and $\varepsilon_{\mathrm{eff}} = \varepsilon_r \varepsilon_0$, which map to the distributed transmission-line parameters $L_{\mathrm{eff}} = \mu_{\mathrm{eff}}$ and $C_{\mathrm{eff}} = \varepsilon_{\mathrm{eff}}$ for unit geometric factor $g = 1$ (unit-square cross section). Strong-interaction ($SU(N)$) fields do not possess a fixed SI ohm unit; confinement is captured by the Lorentz-invariant color-dielectric limit $\mu_r \varepsilon_r = 1$ with $\mu_r \to \infty$ and $\varepsilon_r \to 0$, where $Z_{\mathrm{eff}} / Z_0 = \sqrt{\mu_r/\varepsilon_r} = \mu_r = 1/\varepsilon_r$ surges and drives $\Gamma = (Z_{\mathrm{eff}} - Z_0)/(Z_{\mathrm{eff}} + Z_0) \to +1$ (total reflection), while $L_p C_{\mathrm{eff}} = \mu_r \varepsilon_r \mu_0 \varepsilon_0 / k_\perp^2$ keeps $\hbar\omega_c$ invariant.
 
 ---
 

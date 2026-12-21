@@ -3,8 +3,21 @@
 
 > **ステータス：** 個人研究ドラフト（`v0.2.0-draft`）／MITライセンス  
 > **作成：** 小泉 嘉章（SWL: `JA142397` / GitHub: `YoshiakiKoizumija142397`）・Google Gemini 共同ドラフト  
-> **主な改訂（v0.2.0）：** ヤン–ミルズ場と非線形伝送線路の有効対応表を追加、横方向波数 $k_\perp$ からのカットオフ角周波数 $\omega_c$ 導出を明記、コンプトン波長と閉じ込め空間サイズ（境界条件係数）の区別を補足、反射・透過の保存式および等価回路パラメータ単位を厳密化  
+> **主な改訂（v0.2.0）：** ヤン–ミルズ場と非線形伝送線路の有効対応表を追加、横方向波数 $k_\perp$ からのカットオフ角周波数 $\omega_c$ 導出を明記、コンプトン波長と閉じ込め空間サイズ（境界条件係数）の区別を補足、反射・透過の保存式および等価回路パラメータ単位を厳密化、検証スクリプト `scripts/verify-cutoff.js` とその解説・実測出力（付録 A）を追加  
 > **英語版：** [README.en.md](./README.en.md)
+
+---
+
+## リポジトリ構成
+
+```text
+yang-mills-transmission-line-model/
+├── LICENSE                    # MITライセンス
+├── README.md                  # 日本語版ドラフト（本ファイル・付録 A を含む）
+├── README.en.md               # 英語版ドラフト（Appendix A を含む）
+└── scripts/
+    └── verify-cutoff.js       # 5.2.2節の数理モデル検証スクリプト（外部依存なし）
+```
 
 ---
 
@@ -17,7 +30,7 @@
 「重さ（質量）」というと、モノに最初からくっついている性質のように思えますよね。  
 でもミクロの物理学では、**本来は質量ゼロの波（光のようなエネルギーの波）であっても、ごく狭い空間にぎゅっと閉じ込められると、外に逃げられないエネルギーの塊になり、それがそのまま『質量』として現れる**と考えることができます。
 
-※この README では、**前半（第1章〜第4章）を高校3年生でも直観的に読める解説**とし、**第5章以降に微分積分・テンソル・偏微分方程式を用いた数理的定式化**をまとめています。第5章以降の数式は大学以降の物理・数学向けですので、高校3年生はまず第1章〜第4章までを楽しんで読んでください。
+※この README では、**前半（第1章〜第4章）を高校3年生でも直観的に読める解説**とし、**第5章以降に微分積分・テンソル・偏微分方程式を用いた数理的定式化**、**付録 A に数値検証スクリプトの目的・JavaScriptコード解説・実測結果**をまとめています。第5章以降の数式は大学以降の物理・数学向けですので、高校3年生はまず第1章〜第4章まで（および付録 A の「このスクリプトは何を検証するためのものか？」）を楽しんで読んでください。
 
 ---
 
@@ -230,6 +243,131 @@ $$\nu_{\mathrm{ref}} = \frac{c}{\lambda_{\mathrm{ref}}} = \frac{m_p c^2}{h} \app
 1. **構成的場の理論の公理充足：** 4次元時空において相関関数（シュウィンガー関数 $S_n(x_1, \dots, x_n)$）を構成し、Osterwalder–Schrader 公理（反射正定値性、ユークリッド不変性、クラスター性など）を満たすことを示すこと。
 2. **ハミルトニアンのスペクトルギャップ：** 物理的ヒルベルト空間上の自己共役ハミルトニアン $\hat{H}$ に対し、真空状態 $|\Omega\rangle$（$\hat{H}|\Omega\rangle = E_0|\Omega\rangle$）とそれ以外の状態空間のスペクトル下限との差 $\Delta = \inf \mathrm{Spec}(\hat{H}\vert_{\mathcal{H}_{\perp}}) - E_0 > 0$ を厳密に下から評価すること。
 3. **連続極限と非摂動論的閉じ込め：** 格子正則化や有効模型から連続極限（格子間隔 $a \to 0$、体積無限大極限）をとる際、結合定数繰り込み群の流れと閉じ込め機構が破綻せず $\Delta > 0$ が保たれることを証明すること。
+
+---
+
+## 付録 A：5.2.2節の数値検証スクリプト（[scripts/verify-cutoff.js](./scripts/verify-cutoff.js)）
+
+### A.1 このスクリプトは何を検証するためのものか？
+
+一言でいうと、**「論文に書いた『閉じ込めによる質量発生モデル』に、計算ミスや物理的な矛盾がないかを確かめる検算ツール」**である。外部ライブラリに依存せず、標準の Node.js だけで次の3点をチェックする。
+
+1. **重さ（エネルギー）の桁が合うか（`[1]`）：**  
+   半径 `1 fm` の狭い空間に波を閉じ込めたとき、最低限必要なエネルギーの壁が、実際の陽子などのハドロンと同じ**数百 MeV のスケール（363〜620 MeV）**に収まり、本文5.2.2節の試算値と一致するかを確かめる。
+2. **「壁」より弱い波が本当に外へ逃げられないか（`[2]`）：**  
+   壁（`363.32 MeV`）より低いエネルギーでは波が距離とともに急激に弱まり（例：`ratio = 0.00` では `1 fm` 進むと約 16% まで減衰）、壁を超えたときにだけ波として伝搬へ切り替わることを確かめる。
+3. **「電気ケーブルのたとえ」に式の矛盾がないか（`[3]`）：**  
+   電磁気学の真空定数（$\mu_0,\; \varepsilon_0,\; Z_0$）を基準に、境界の壁が強くなる極限（$\mu_r \to \infty,\; \varepsilon_r = 1/\mu_r \to 0$）を取っても、①光速が一定に保たれ、②反射率 $\Gamma$ が全反射（`1.0`）に近づき、③エネルギーの壁の高さ（`363.32 MeV`）が壊れないこと、さらに単位や逆算の相対誤差 `relErr` が倍精度浮動小数点の丸め誤差（$10^{-16}$ 程度）に収まることを確かめる。
+
+> **ご注意（このスクリプトでは検証していないこと）：**  
+> ここでは空間のサイズ（$R_0 = 1\text{ fm}$）を人間が外から入力して「式のつじつま」を確認している。**「何もない空間で、強い力の自己相互作用だけからなぜ自然に $R_0 \approx 1\text{ fm}$ の壁ができるのか」**という核心部分（5.4節の課題）そのものを証明するプログラムではない。
+
+### A.2 JavaScript の構造と実装解説
+
+[`scripts/verify-cutoff.js`](./scripts/verify-cutoff.js) は、コードを読んだ人が計算の意図と物理定数の扱いをすぐ追えるよう、以下の設計でシンプルに構成されている。
+
+| コード要素・セクション | 役割・計算内容 | 設計上の意図・物理的根拠 |
+| :--- | :--- | :--- |
+| `"use strict";` と依存ゼロ構成 | Node.js 標準機能のみで実行 | 外部パッケージ（`npm install`）不要で、誰でも再現実行できる |
+| 物理定数（`C`, `H`, `HBAR`, `MEV_TO_J`, `FM`, `HBAR_C_MEV_FM`） | 2019年SI定義値（`c`, `h`, `e` 由来）を標準の数値リテラルで定義 | 桁の見落としや他言語への移植ミスを防ぐため、JavaScriptの数値セパレーター（`_`）は不使用 |
+| 電磁気学の真空定数（`MU_0`, `EPS_0`, `Z0`） | `MU_0 = 4 * Math.PI * 1e-7`、`EPS_0 = 1 / (MU_0 * C * C)`、`Z0 = Math.sqrt(MU_0 / EPS_0)` | 普遍定数を回路記号（`L0`/`C0`）と混同しないよう電磁気学の記号で命名。$\mu_0, \varepsilon_0$ の有効桁（9〜10桁）に対し、IEEE 754 倍精度（約15〜17桁）で十分な精度を確保 |
+| 引数・入力チェック（`R0_fm`, `beta`, `mu_r`） | `process.argv.slice(2)` で `[R0_fm] [beta=v_ph/c] [mu_r]` を取得し、未指定時は `(1.0, 1.0, 1.0)` | `Number.isFinite` と正値チェックで異常値を即時終了。`eps_r = 1 / (beta * beta * mu_r)` により位相速度 $v_{\mathrm{ph}} = \beta c$ を厳密に維持 |
+| 相対誤差関数（`relError(a, b)`） | `Math.abs(a - b) / Math.abs(b)` を算出 | 逆算や別式による検算が丸め誤差（$10^{-16}$ 付近）に収まるかを自動判定 |
+| `MODES` 配列とセクション `[1]` | 幾何係数 $x = k_\perp R_0$（$\mathrm{TE}_{11}$: `1.841183781340659`、$\mathrm{TM}_{01}$: `2.404825557695773`、1次元スラブ: `Math.PI`）から $\omega_c, f_c, \hbar\omega_c, \xi_0$ を計算 | $\beta = 1$ で極限減衰長 $\xi_0 = 1/k_\perp$ が換算コンプトン波長 $\bar{\lambda}_C = \hbar c / (\hbar\omega_c)$ に一致するかを `relError` で確認 |
+| `ratios` スイープとセクション `[2]` | $\mathrm{TE}_{11}$ を基準に `ω/ωc = [0.0, 0.5, 0.9, 0.99, 1.0, 1.2, 1.5, 2.0]` を3分岐（遮断／閾値／伝搬）で計算 | `r < 1` では減衰定数 $\kappa$・減衰長 $\xi = 1/\kappa$・1 fm 減衰率 $e^{-\kappa \cdot 1\mathrm{fm}}$、`r === 1` では境界値、`r > 1` では実数波数 $k$ を出力 |
+| 等価回路と色誘電体スイープ（セクション `[3]`） | 有効媒質定数 $\mu_{\mathrm{eff}} = \mu_r \mu_0$, $\varepsilon_{\mathrm{eff}} = \varepsilon_r \varepsilon_0$ から幾何係数 $g = 1$（単位正方形断面）で $L_{\mathrm{eff}}, C_{\mathrm{eff}}, L_p$ を定義 | 4つの逆算（`v_ph`, `Z_eff`, `omega_c`, `k_perp`）を `relError` で検算した上で、`MU_R_SWEEP = [1, 10, 100, 1000, 1000000]` により $\mu_r \varepsilon_r = 1$ 下での $\Gamma \to +1$ と $E_c$ 不変を確認 |
+
+中核となる定数定義と電磁気学・伝送線路の対応ロジックは次の通りである。
+
+```js
+// 物理定数（アンダースコアなし・2019年SI定義値ベース）
+const C = 299792458; // 光速 [m/s]
+const H = 6.62607015e-34; // プランク定数 [J·s]
+const HBAR = H / (2 * Math.PI); // 換算プランク定数 [J·s]
+const MEV_TO_J = 1.602176634e-13; // 1 MeV [J]
+const FM = 1e-15; // 1 fm [m]
+
+// 電磁気学の真空定数（U(1) 自由空間）
+const MU_0 = 4 * Math.PI * 1e-7; // 真空の透磁率 [H/m]（9〜10桁で実測SI値と一致）
+const EPS_0 = 1 / (MU_0 * C * C); // 真空の誘電率 [F/m]
+const Z0 = Math.sqrt(MU_0 / EPS_0); // 自由空間の波動インピーダンス [ohm]
+
+// 有効媒質定数 -> 無次元幾何係数 g = 1 で伝送線路の分布定数へ対応付け
+const mu_eff = mu_r * MU_0;
+const eps_eff = eps_r * EPS_0;
+const L_eff = mu_eff; // [H/m]
+const C_eff = eps_eff; // [F/m]
+const L_p = L_eff / (te11.kPerp_mInv * te11.kPerp_mInv); // 並列インダクタンス [H·m]
+```
+
+### A.3 実行方法
+
+リポジトリのルートディレクトリから PowerShell（または任意のシェル）で次のように実行する。
+
+```powershell
+# 既定値（R0 = 1.0 fm, v_ph = c, mu_r = 1.0）
+node scripts/verify-cutoff.js
+
+# パラメータ変更例（R0 = 0.84 fm, v_ph = c, mu_r = 1.0）
+node scripts/verify-cutoff.js 0.84
+
+# パラメータ変更例（R0 = 1.0 fm, v_ph = 0.8 c, mu_r = 1.0）
+node scripts/verify-cutoff.js 1.0 0.8
+
+# 色誘電体の相対透磁率変更例（R0 = 1.0 fm, v_ph = c, mu_r = 100 -> eps_r = 0.01）
+node scripts/verify-cutoff.js 1.0 1.0 100
+```
+
+### A.4 実行結果（Node.js `v26.15.1` 実測値／既定値 `R0 = 1.0 fm`, `v_ph = c`, `mu_r = 1.0`）
+
+```text
+=== Yang-Mills NLTL v0.2.0-draft | Section 5.2.2 Verification ===
+Input: R0 = 1.0000 fm, v_ph/c = 1.0000, mu_r = 1.0000, hbar*c = 197.326980 MeV·fm
+
+[1] Cutoff quantities and zero-frequency decay length (omega -> 0)
+Mode                k_perp [fm^-1]  omega_c [rad/s]     f_c [Hz]   Ec [MeV]  xi_0 [fm]     relErr
+TE11 (circular)             1.8412       5.5197e+23   8.7849e+22     363.32     0.5431    0.00e+0
+TM01 (circular)             2.4048       7.2095e+23   1.1474e+23     474.54     0.4158    0.00e+0
+1D slab (width R0)          3.1416       9.4183e+23   1.4990e+23     619.92     0.3183    0.00e+0
+
+[2] Dispersion relation sweep (base: TE11 (circular), Ec = 363.32 MeV)
+ratio  regime        E [MeV]  k [fm^-1]  kappa [fm^-1]    xi [fm]  exp(-kappa*1fm)
+ 0.00  cutoff           0.00          -         1.8412     0.5431         1.586e-1
+ 0.50  cutoff         181.66          -         1.5945     0.6272         2.030e-1
+ 0.90  cutoff         326.98          -         0.8026     1.2460         4.482e-1
+ 0.99  cutoff         359.68          -         0.2597     3.8501         7.713e-1
+ 1.00  threshold      363.32     0.0000         0.0000   Infinity         1.000e+0
+ 1.20  propagating    435.98     1.2213              -          -                -
+ 1.50  propagating    544.97     2.0585              -          -                -
+ 2.00  propagating    726.63     3.1890              -          -                -
+
+[3] EM vacuum constants (mu_0, eps_0, Z0) and color-dielectric ratios
+  U(1) vacuum constants: mu_0 = 1.2566e-6 H/m, eps_0 = 8.8542e-12 F/m, Z0 = sqrt(mu_0/eps_0) = 376.7303 ohm
+  Active medium (input): mu_r = 1.0000, eps_r = 1.0000 (mu_r*eps_r = 1.0000)
+    mu_eff  = mu_r * mu_0         = 1.2566e-6 H/m
+    eps_eff = eps_r * eps_0       = 8.8542e-12 F/m
+    L_eff   = mu_eff (g = 1)      = 1.2566e-6 H/m
+    C_eff   = eps_eff (g = 1)     = 8.8542e-12 F/m
+    Z_eff   = sqrt(L_eff/C_eff)   = 376.7303 ohm (Z_eff/Z0 = 1.0000)
+    L_p     = L_eff / k_perp^2    = 3.7069e-37 H·m
+    relErr: v_ph=0.00e+0, Z_eff=0.00e+0, omega_c=1.22e-16, k_perp=0.00e+0
+
+  Color-dielectric sweep (Lorentz-invariant vacuum: mu_r * eps_r = 1, v_ph = c)
+       mu_r      eps_r   Z_eff/Z0  Z_eff [ohm]     Gamma  Ec [MeV]
+       1e+0       1e+0       1e+0     3.767e+2  0.000000    363.32
+       1e+1       1e-1       1e+1     3.767e+3  0.818182    363.32
+       1e+2       1e-2       1e+2     3.767e+4  0.980198    363.32
+       1e+3       1e-3       1e+3     3.767e+5  0.998002    363.32
+       1e+6       1e-6       1e+6     3.767e+8  0.999998    363.32
+```
+
+※ `mu_r = 100` を指定した実行（`node scripts/verify-cutoff.js 1.0 1.0 100`）では `eps_r = 0.0100`、`mu_eff = 1.2566e-4 H/m`、`eps_eff = 8.8542e-14 F/m`、`Z_eff = 37673.0313 ohm`（`Z_eff/Z0 = 100.0000`）、`L_p = 3.7069e-35 H·m`、`relErr: v_ph=0.00e+0, Z_eff=1.93e-16, omega_c=1.22e-16, k_perp=0.00e+0` が得られ、いずれも倍精度浮動小数点の丸め誤差（$10^{-16}$ オーダー）内で一致する。
+
+### A.5 読み取りのポイント
+
+- `[1]` の遮断エネルギーは、5.2.2節本文の参考試算値（`TE11`: 約 `363 MeV`、`TM01`: 約 `475 MeV`、`1D slab`: 約 `620 MeV`）と一致し、ゼロ周波極限の減衰長 $\xi_0 = 1/k_\perp$ は換算コンプトン波長 $\bar{\lambda}_C = \hbar c / (\hbar\omega_c)$ に一致する。
+- `[2]` では、`ratio < 1` の遮断領域で $\omega \to \omega_c$ に近づくほど減衰長 $\xi$ が伸び、`ratio = 1.00` で発散（遮断境界）したのち、`ratio > 1` で実数の伝搬波数 $k$ に切り替わることが確認できる。
+- `[3]` の `mu_0`・`eps_0`・`Z0 = sqrt(mu_0/eps_0)`（約 `376.7303 ohm`）は電磁気学（$U(1)$ 自由空間）の真空定数そのものである。これを相対比（$\mu_r,\; \varepsilon_r$）で有効媒質定数 $\mu_{\mathrm{eff}} = \mu_r \mu_0$、$\varepsilon_{\mathrm{eff}} = \varepsilon_r \varepsilon_0$ とし、無次元幾何係数 $g = 1$（単位正方形断面）で伝送線路の分布定数 $L_{\mathrm{eff}} = \mu_{\mathrm{eff}}$、$C_{\mathrm{eff}} = \varepsilon_{\mathrm{eff}}$ に対応付けている。強い力（$SU(N)$）に固有のオーム単位はなく、閉じ込めではローレンツ不変条件 $\mu_r \varepsilon_r = 1$ のもとで $\mu_r \to \infty$・$\varepsilon_r \to 0$ となり、無次元インピーダンス比 $Z_{\mathrm{eff}} / Z_0 = \sqrt{\mu_r/\varepsilon_r} = \mu_r = 1/\varepsilon_r$ が急増して反射係数 $\Gamma = (Z_{\mathrm{eff}} - Z_0)/(Z_{\mathrm{eff}} + Z_0) \to +1$（全反射）に近づく様子を表している（このとき $L_p C_{\mathrm{eff}} = \mu_r \varepsilon_r \mu_0 \varepsilon_0 / k_\perp^2$ より $\hbar\omega_c$ は不変）。
 
 ---
 
