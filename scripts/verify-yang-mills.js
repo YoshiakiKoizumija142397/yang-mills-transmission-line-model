@@ -17,12 +17,16 @@ const MU_0 = 4 * Math.PI * 1e-7; // 真空の透磁率 [H/m]
 const EPS_0 = 1 / (MU_0 * C * C); // 真空の誘電率 [F/m]
 const Z_VACUUM_OHM = Math.sqrt(MU_0 / EPS_0); // 自由空間の波動インピーダンス [ohm]
 
-// 固有値定数（共通）
+// 固有値定数（共通・外部入力）
 const TE11_X = 1.841183781340659; // 円形導波管 J1'(x) = 0 の最小正根
 const TM01_X = 2.404825557695773; // 円形導波管 J0(x)  = 0 の最小正根
 const QUARK_X0 = 2.042786; // 球形バッグ境界条件（MIT線形境界）最低クォーク固有値
 const GLUON_XTE = 2.74370726999226; // 球形キャビティTEモード参照値（d/dx[x*j1(x)]=0）
 const BAG_Z0_DEFAULT = 1.84; // MITバッグ模型の無次元ゼロ点補正（Z_VACUUM_OHMとは別物）
+const MIT_BAG_CHARGE_RADIUS_FACTOR = 0.728; // MITバッグ模型における荷電半径換算係数 (r_ch / R)
+
+// 色誘電体スイープ用の相対透磁率リスト
+const MU_R_SWEEP = [1, 10, 100, 1000, 1000000];
 
 // 閉じ込めモード一覧（cutoff検証用: x = k * R0）
 const CUTOFF_MODES = [
@@ -34,7 +38,7 @@ const CUTOFF_MODES = [
   { name: "Sphere (vector, TE/TM)", x: GLUON_XTE }, // 球空洞最低ベクトルモード
 ];
 
-function relError(a, b) {
+function algebraicConsistencyError(a, b) {
   return Math.abs(a - b) / Math.abs(b);
 }
 
@@ -42,12 +46,12 @@ function printHelp() {
   console.log("Usage: node scripts/verify-yang-mills.js [options]");
   console.log("Options:");
   console.log("  --mode <all|cutoff|compare>  実行モード (default: all)");
-  console.log("  --R0 <fm>                    基準半径/サイズ (default: 0.84)");
-  console.log("  --beta <v_ph/c>              実効位相速度比 (default: 1.0)");
-  console.log("  --mu-r <val>                 相対透磁率 (default: 1.0)");
+  console.log("  --R0 <fm>                    基準半径/サイズ [PART 1 専用。PART 2 では未使用] (default: 0.84)");
+  console.log("  --beta <v_ph/c>              媒質中の実効位相速度比 [導波管内の位相速度とは別] (default: 1.0)");
+  console.log("  --mu-r <val>                 色誘電体モデルの相対透磁率 (default: 1.0)");
   console.log("  --B14 <MeV>                  バッグ定数 B^(1/4) (default: 145.0)");
   console.log("  --Z0 <val>                   MITバッグ無次元ゼロ点補正 (default: 1.84)");
-  console.log("  --tube-kappa <val>           筒モデル第2項の仮定係数 (default: 1.0)");
+  console.log("  --tube-kappa <val>           筒モデル第2項 (1/R^2) の仮定係数 (default: 1.0)");
   console.log("  -h, --help                   このヘルプを表示");
 }
 
@@ -119,7 +123,7 @@ if (R0_fm <= 0 || beta <= 0 || mu_r <= 0 || bFourthMeV <= 0 || protonZ0 < 0 || t
 }
 
 // ============================================================
-// パート1: カットオフ周波数・分散関係・色誘電体（旧 verify-cutoff.js）
+// パート1: カットオフ周波数・分散関係・色誘電体スイープ
 // ============================================================
 function runCutoffVerification() {
   const vPh = beta * C;
@@ -132,6 +136,7 @@ function runCutoffVerification() {
   );
 
   console.log("[1] Cutoff / resonance quantities and comparison with proton mass (938.27 MeV)");
+  console.log("    (Note: algErr checks algebraic identity hbar*v/Ec == 1/k, not an independent proof.)");
   console.log(
     "Mode".padEnd(23) +
       "k [fm^-1]".padStart(10) +
@@ -144,7 +149,7 @@ function runCutoffVerification() {
       "  " +
       "xi_0 [fm]".padStart(9) +
       "  " +
-      "relErr".padStart(9)
+      "algErr".padStart(9)
   );
 
   const results = CUTOFF_MODES.map((m) => {
@@ -168,7 +173,7 @@ function runCutoffVerification() {
         "  " +
         xi0_fm.toFixed(4).padStart(9) +
         "  " +
-        relError(xi0_fm, comptonCheck_fm).toExponential(2).padStart(9)
+        algebraicConsistencyError(xi0_fm, comptonCheck_fm).toExponential(2).padStart(9)
     );
     return { ...m, kPerp_fmInv, kPerp_mInv, omegaC, Ec_MeV, xi0_fm };
   });
@@ -176,6 +181,7 @@ function runCutoffVerification() {
   const te11 = results[0];
   const ratios = [0.0, 0.5, 0.9, 0.99, 1.0, 1.2, 1.5, 2.0];
   console.log(`\n[2] Dispersion relation sweep (base: ${te11.name}, Ec = ${te11.Ec_MeV.toFixed(2)} MeV)`);
+  console.log("    (Note: exp(-kappa*1fm) is wave amplitude decay ratio, not energy transmittance.)");
   console.log(
     "ratio".padStart(5) +
       "  " +
@@ -189,7 +195,7 @@ function runCutoffVerification() {
       "  " +
       "xi [fm]".padStart(9) +
       "  " +
-      "exp(-kappa*1fm)".padStart(15)
+      "amp(-k*1fm)".padStart(13)
   );
 
   for (const r of ratios) {
@@ -211,7 +217,7 @@ function runCutoffVerification() {
           "  " +
           xi.toFixed(4).padStart(9) +
           "  " +
-          atten.toExponential(3).padStart(15)
+          atten.toExponential(3).padStart(13)
       );
     } else if (r === 1.0) {
       console.log(
@@ -227,7 +233,7 @@ function runCutoffVerification() {
           "  " +
           "Infinity".padStart(9) +
           "  " +
-          "1.000e+0".padStart(15)
+          "1.000e+0".padStart(13)
       );
     } else {
       const k = te11.kPerp_fmInv * Math.sqrt(r * r - 1);
@@ -244,7 +250,7 @@ function runCutoffVerification() {
           "  " +
           "-".padStart(9) +
           "  " +
-          "-".padStart(15)
+          "-".padStart(13)
       );
     }
   }
@@ -253,20 +259,53 @@ function runCutoffVerification() {
   const C_eff = eps_r * EPS_0;
   const Z_eff = Math.sqrt(L_eff / C_eff);
   const L_p = L_eff / (te11.kPerp_mInv * te11.kPerp_mInv);
-  console.log("\n[3] EM vacuum constants & color-dielectric sweep");
+  console.log("\n[3] EM vacuum constants & color-dielectric sweep (with reflection coeff Gamma)");
   console.log(
-    `  Z_VACUUM_OHM = ${Z_VACUUM_OHM.toFixed(4)} ohm, L_eff = ${L_eff.toExponential(4)} H/m, ` +
-      `C_eff = ${C_eff.toExponential(4)} F/m, L_p = ${L_p.toExponential(4)} H*m`
+    `  Active (input): Z_VACUUM_OHM = ${Z_VACUUM_OHM.toFixed(4)} ohm, ` +
+      `L_eff = ${L_eff.toExponential(4)} H/m, C_eff = ${C_eff.toExponential(4)} F/m, L_p = ${L_p.toExponential(4)} H*m`
   );
   console.log(
-    `  relErr: v_ph=${relError(1 / Math.sqrt(L_eff * C_eff), vPh).toExponential(2)}, ` +
-      `Z_eff=${relError(Z_eff, Z_VACUUM_OHM * Math.sqrt(mu_r / eps_r)).toExponential(2)}, ` +
-      `omega_c=${relError(1 / Math.sqrt(L_p * C_eff), te11.omegaC).toExponential(2)}`
+    `  algErr (identity checks): v_ph=${algebraicConsistencyError(1 / Math.sqrt(L_eff * C_eff), vPh).toExponential(2)}, ` +
+      `Z_eff=${algebraicConsistencyError(Z_eff, Z_VACUUM_OHM * Math.sqrt(mu_r / eps_r)).toExponential(2)}, ` +
+      `omega_c=${algebraicConsistencyError(1 / Math.sqrt(L_p * C_eff), te11.omegaC).toExponential(2)}`
   );
+
+  console.log("\n  Color-dielectric sweep (Lorentz-invariant vacuum: mu_r * eps_r = 1, v_ph = c)");
+  console.log(
+    "mu_r".padStart(10) +
+      "  " +
+      "eps_r".padStart(10) +
+      "  " +
+      "Z_eff/Z0".padStart(10) +
+      "  " +
+      "Z_eff [ohm]".padStart(12) +
+      "  " +
+      "Gamma".padStart(10) +
+      "  " +
+      "Ec [MeV]".padStart(9)
+  );
+  for (const mr of MU_R_SWEEP) {
+    const er = 1 / mr;
+    const zEffSweep = Z_VACUUM_OHM * Math.sqrt(mr / er);
+    const gamma = (zEffSweep - Z_VACUUM_OHM) / (zEffSweep + Z_VACUUM_OHM);
+    console.log(
+      mr.toExponential(0).padStart(10) +
+        "  " +
+        er.toExponential(0).padStart(10) +
+        "  " +
+        (zEffSweep / Z_VACUUM_OHM).toExponential(0).padStart(10) +
+        "  " +
+        zEffSweep.toExponential(3).padStart(12) +
+        "  " +
+        gamma.toFixed(6).padStart(10) +
+        "  " +
+        (HBAR_C_MEV_FM * te11.kPerp_fmInv).toFixed(2).padStart(9)
+    );
+  }
 }
 
 // ============================================================
-// パート2: 球（仮説A）vs 筒（仮説B）変分比較（旧 compare-sphere-vs-tube.js）
+// パート2: 球（仮説A）vs 筒（仮説B）変分比較
 // ============================================================
 function runSphereVsTubeComparison() {
   const protonCoeff = 3 * QUARK_X0 - protonZ0;
@@ -282,7 +321,7 @@ function runSphereVsTubeComparison() {
     const confTermMeV = (coeffMode * HBAR_C_MEV_FM) / rStarFm;
     const massMeV = volTermMeV + confTermMeV;
     const derivResidual = Math.abs(3 * volTermMeV - confTermMeV) / massMeV;
-    const chargeRadiusFm = includeChargeRadius ? 0.728 * rStarFm : null;
+    const chargeRadiusFm = includeChargeRadius ? MIT_BAG_CHARGE_RADIUS_FACTOR * rStarFm : null;
     return { hypothesis: "A: Sphere", model: label, rStarFm, massMeV, sigmaGeVPerFm: null, chargeRadiusFm, derivResidual, refLabel };
   }
 
@@ -306,10 +345,11 @@ function runSphereVsTubeComparison() {
   console.log("=== [PART 2] Hypothesis A (Sphere) vs Hypothesis B (Tube) | Variational Minima ===");
   console.log(
     `Input: B^(1/4) = ${bFourthMeV.toFixed(2)} MeV, B = ${bagB.toFixed(6)} MeV/fm^3, ` +
-      `Z0 = ${protonZ0.toFixed(2)}, tubeKappa = ${tubeKappa.toFixed(3)}\n`
+      `Z0 = ${protonZ0.toFixed(2)}, tubeKappa = ${tubeKappa.toFixed(3)}`
   );
+  console.log("       (Note: --R0 is not used here. res_alg checks stationarity dE/dR=0 / dsigma/dR=0.)\n");
   console.log(
-    "Hypothesis  Model                 R* [fm]  Mass [MeV]  Sigma [GeV/fm]  r_charge [fm]  res_min   Comparison target"
+    "Hypothesis  Model                 R* [fm]  Mass [MeV]  Sigma [GeV/fm]  r_charge [fm]  res_alg   Comparison target"
   );
   for (const row of rows) {
     const massStr = row.massMeV !== null ? row.massMeV.toFixed(3).padStart(10) : "       N/A";
