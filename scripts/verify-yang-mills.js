@@ -48,7 +48,7 @@ function printHelp() {
   console.log("  --mode <all|cutoff|compare>  実行モード (default: all)");
   console.log("  --R0 <fm>                    基準半径/サイズ [PART 1 専用。PART 2 では未使用] (default: 0.84)");
   console.log("  --beta <v_ph/c>              媒質中の実効位相速度比 [導波管内の位相速度とは別] (default: 1.0)");
-  console.log("  --mu-r <val>                 色誘電体モデルの相対透磁率 (default: 1.0)");
+  console.log("  --mu-r <val>                 色誘電体モデルの相対透磁率 [Active (input) のみ。固定5点スイープには非適用] (default: 1.0)");
   console.log("  --B14 <MeV>                  バッグ定数 B^(1/4) (default: 145.0)");
   console.log("  --Z0 <val>                   MITバッグ無次元ゼロ点補正 (default: 1.84)");
   console.log("  --tube-kappa <val>           筒モデル第2項 (1/R^2) の仮定係数 (default: 1.0)");
@@ -195,7 +195,7 @@ function runCutoffVerification() {
       "  " +
       "xi [fm]".padStart(9) +
       "  " +
-      "amp(-k*1fm)".padStart(13)
+      "amp(-kappa*1fm)".padStart(15)
   );
 
   for (const r of ratios) {
@@ -217,7 +217,7 @@ function runCutoffVerification() {
           "  " +
           xi.toFixed(4).padStart(9) +
           "  " +
-          atten.toExponential(3).padStart(13)
+          atten.toExponential(3).padStart(15)
       );
     } else if (r === 1.0) {
       console.log(
@@ -233,7 +233,7 @@ function runCutoffVerification() {
           "  " +
           "Infinity".padStart(9) +
           "  " +
-          "1.000e+0".padStart(13)
+          "1.000e+0".padStart(15)
       );
     } else {
       const k = te11.kPerp_fmInv * Math.sqrt(r * r - 1);
@@ -250,7 +250,7 @@ function runCutoffVerification() {
           "  " +
           "-".padStart(9) +
           "  " +
-          "-".padStart(13)
+          "-".padStart(15)
       );
     }
   }
@@ -270,7 +270,7 @@ function runCutoffVerification() {
       `omega_c=${algebraicConsistencyError(1 / Math.sqrt(L_p * C_eff), te11.omegaC).toExponential(2)}`
   );
 
-  console.log("\n  Color-dielectric sweep (Lorentz-invariant vacuum: mu_r * eps_r = 1, v_ph = c)");
+  console.log("\n  Color-dielectric sweep (Constant wave-speed model: mu_r * eps_r = 1, v = c)");
   console.log(
     "mu_r".padStart(10) +
       "  " +
