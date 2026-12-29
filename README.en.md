@@ -1,13 +1,14 @@
 # A Physical Model of the Yang–Mills Mass Gap via Nonlinear Transmission Lines and Self-Resonance Analogies
 ### — An Intuitive Guide to "Mass Generation by Confinement" for High School Seniors, and Mathematical Formulation with Calculus and Tensors —
 
-> **Status:** Personal Research Draft (`v0.3.1-draft` / Full preservation of `v0.2.0-draft` & `v0.3.0-draft` + Strict peer-review revisions & charge-conserving NLTL verification) / MIT License  
+> **Status:** Personal Research Draft (`v0.3.2-draft` / Full preservation of `v0.2.0-draft`, `v0.3.0-draft`, & `v0.3.1-draft` + Re-review revisions & tightened statements) / MIT License  
 > **Author:** Yoshiaki Koizumi (SWL: `JA142397` / GitHub: `YoshiakiKoizumija142397`)  
 > **Co-authoring, Mathematical Organization & Implementation Verification:** Google Gemini  
 > **Peer Review & Structural Review:** Microsoft Windows Copilot (`v0.3.0-draft` onwards)  
 > **Key Revisions (v0.2.0 / Post-review):** Added the effective correspondence table between Yang–Mills fields and nonlinear transmission lines, derivation of cutoff angular frequency $\omega_c$ from transverse wavenumber $k_\perp$, distinction between Compton wavelength and confinement size, and energy conservation law for reflection/transmission. Updated the unified verification script `scripts/verify-yang-mills.js` with `algErr` / `res_alg` (algebraic consistency checks), wave amplitude decay ratio `amp(-kappa*1fm)`, color-dielectric sweep and reflection coefficient $\Gamma$ under the constant wave-speed model (`mu_r * eps_r = 1, v = c`), and scope notes for `--R0` and `--mu-r`. Separated the notation for $\Delta_{\mathrm{model}}$ and $\Delta_{\mathrm{YM}}$, and scoped the opening conclusion and 3-model comparisons.  
-> **Key Revisions (v0.3.0-draft Additions):** Added **Chapter 6**, covering the prohibition of perpetual motion machines and "presence/absence of a power supply (open dissipative vs. ideal conservative systems)," role allocation among Intuitive Model A (Esaki diode oscillator), Intuitive Model B (crystal radio / germanium radio), and the Primary Model (ideal lossless NLTL with varactor $C_d(V)$ and Josephson junction $L_d(I)$), and evaluation metrics for the discrete ladder circuit (periodic boundary conditions and leapfrog method).  
+> **Key Revisions (v0.3.0-draft Additions):** Added **Chapter 6**, covering the prohibition of perpetual motion machines and "presence/absence of a power supply (open dissipative vs. ideal conservative systems)," role allocation among Intuitive Model A (Esaki diode oscillator), Intuitive Model B (crystal / germanium radio), and the Primary Model (ideal lossless NLTL with varactor $C_d(V)$ and Josephson junction $L_d(I)$), and evaluation metrics for the discrete ladder circuit (periodic boundary conditions and leapfrog method).  
 > **Key Revisions (v0.3.1-draft Strict Peer-Review Revisions):** Unified the definitions of nonlinear capacitance and inductance across Chapters 5 and 6 to differential capacitance $C_d(V)=dQ/dV$ and differential inductance $L_d(I)=d\Phi/dI$. Updated the varactor update in `scripts/nltl-conservative-sim.js` to a **charge-conserving scheme ($Q \leftrightarrow V$ analytical inverse)**, removed direct phase (`phi`) damping in the Josephson model, and added CLI argument validation. Conducted amplitude sweeps, `dt` convergence tests, system-size (`N`) dependence, and long-time (`T`) evolution tests under ideal lossless conditions, **clearly distinguishing self-focusing (nonlinear dispersion suppression) from true self-localization**. Also fixed relative links, table numbering, and phrasing in Appendix A.  
+> **Key Revisions (v0.3.2-draft Re-review Revisions):** Scoped the conclusion on self-localization so as not to assert non-existence in infinite space ("insufficient numerical evidence for sustained self-localization within the tested initial conditions and finite periodic system; existence/non-existence in infinite space remains undetermined"). Restricted the energy-error convergence phrasing to "a trend consistent with second-order accuracy" achieved via a major improvement from the updated scheme. Explicitly added the Josephson differential inductance $L_d(I)=\frac{\Phi_0}{2\pi I_c\cos\varphi}$, noted the zero-frequency uniform mode of periodic LC ladders, noted the limitations of the circular center-of-mass width $X(t)$, clarified that $\omega_{\mathrm{NLTL}}(A)$ is defined for future FFT verification, and specified the per-model scope of `--R` and `--G`.  
 > **Japanese Version:** [README.md](./README.md)
 
 ---
@@ -33,7 +34,7 @@ The core analogy explored in this draft can be summarized in a single sentence:
 
 > **"Massless waves confined by appropriate boundary conditions can acquire a positive lowest excitation energy. This energy can be interpreted as an effective mass. In this study, we examine this mechanism as an analogy for the Yang–Mills mass gap."**
 
-*Note:* **Chapters 1–4** offer an intuitive explanation accessible with high-school physics knowledge. **Chapter 5** presents a university-level mathematical formulation using calculus, tensors, and partial differential equations. **Chapter 6** covers the nonlinear transmission line (NLTL) and self-resonance analogy specifications and numerical simulation results added and refined in `v0.3.0-draft`–`v0.3.1-draft`. **Appendix A** describes the purpose, usage, and numerical outputs of the unified verification script alongside a comparison of the three physical models. High-school students are encouraged to start with Chapters 1–4 (and Appendix A.1 / A.4).
+*Note:* **Chapters 1–4** offer an intuitive explanation accessible with high-school physics knowledge. **Chapter 5** presents a university-level mathematical formulation using calculus, tensors, and partial differential equations. **Chapter 6** covers the nonlinear transmission line (NLTL) and self-oscillation/self-resonance analogy specifications and numerical simulation results added and refined in `v0.3.0-draft`–`v0.3.2-draft`. **Appendix A** describes the purpose, usage, and numerical outputs of the unified verification script alongside a comparison of the three physical models. High-school students are encouraged to start with Chapters 1–4 (and Appendix A.1 / A.4).
 
 ---
 
@@ -108,7 +109,7 @@ Just as the wavelength formula for a guitar string or air column shifts by facto
 2. **Bold simplification to "a single cable"**
 Inside a real proton, three quarks and countless gluons interact in complex ways. Here we simplify aggressively to isolate the core mechanism.
 3. **Matching the order of magnitude ($10^{-15}\text{ m}$) and mechanism comes first**
-This exploratory draft (`v0.3.1-draft`) focuses on organizing the nuclear scale ($10^{-15}\text{ m}$ rather than the atomic scale $10^{-10}\text{ m}$) and the mechanism by which an effective gap arises.
+This exploratory draft (`v0.3.2-draft`) focuses on organizing the nuclear scale ($10^{-15}\text{ m}$ rather than the atomic scale $10^{-10}\text{ m}$) and the mechanism by which an effective gap arises.
 
 > ### Column: What Length Is the "~1.3 fm" in Chapter 3? (Compton Wavelength)
 > 
@@ -153,7 +154,7 @@ $$-\frac{\partial V(x,t)}{\partial x} = \frac{\partial \Phi(I, x)}{\partial t} +
 
 $$-\frac{\partial I(x,t)}{\partial x} = \frac{\partial Q(V, x)}{\partial t} + G(V, x)\, V(x,t) = C_d(V, x)\frac{\partial V}{\partial t} + G(V, x)\, V(x,t)$$
 
-In the spatially uniform, lossless limit ($R=0, G=0$), the local effective phase velocity $v_{\mathrm{ph}}$ and characteristic impedance $Z_0$ are:
+*Note:* In the lossless limit ($R=0, G=0$) under local small-signal linearization ($L_{\mathrm{eff}} = L_d, C_{\mathrm{eff}} = C_d$ evaluated at an operating point), the effective phase velocity $v_{\mathrm{ph}}$ and characteristic impedance $Z_0$ are given by the relations below. The propagation speed of finite-amplitude waves is not generally given by $1/\sqrt{L_d C_d}$.
 
 $$v_{\mathrm{ph}}(x, \mathcal{E}) = \frac{1}{\sqrt{L_{\mathrm{eff}}(x, \mathcal{E})\, C_{\mathrm{eff}}(x, \mathcal{E})}}, \qquad Z_0(x, \mathcal{E}) = \sqrt{\frac{L_{\mathrm{eff}}(x, \mathcal{E})}{C_{\mathrm{eff}}(x, \mathcal{E})}}$$
 
@@ -217,9 +218,11 @@ The correspondence $\Delta_{\mathrm{model}} \stackrel{?}{\longleftrightarrow} \D
 
 ---
 
-## Chapter 6: `v0.3.1-draft` Extended Specification — Ideal Lossless NLTL and Self-Resonance Analogy
+## Chapter 6: `v0.3.2-draft` Extended Specification — Ideal Lossless NLTL and Self-Resonance Analogy
 
-In Chapter 5, we examined cutoffs and the effective gap ($\Delta_{\mathrm{model}}$) induced by external boundary conditions. In Chapter 6, we numerically investigate whether localized structures can form purely through nonlinearity in a periodic NLTL without external reflecting walls. However, localization tendencies in a finite periodic system do not constitute a proof of self-localization in infinite space or of the quantum Yang–Mills mass gap.
+In Chapter 5, we examined cutoffs and the effective gap ($\Delta_{\mathrm{model}}$) induced by external boundary conditions. In Chapter 6, we numerically investigate whether localized structures can form purely through nonlinearity in a periodic NLTL without external reflecting walls.
+
+> **Important (Difference in Spectral Structure):** The waveguide cutoff in Chapter 5 and the periodic LC ladder in Chapter 6 have different spectral structures. A periodic LC ladder normally possesses a **zero-frequency uniform mode**; therefore, obtaining a lowest nonzero eigenfrequency in a finite system cannot be directly interpreted as a positive mass gap ($\Delta_{\mathrm{model}} > 0$ or $\Delta_{\mathrm{YM}} > 0$).
 
 ### 6.1 Prohibition of Perpetual Motion and Clarification of "Power Supply"
 
@@ -237,17 +240,17 @@ To avoid confusing "sustained oscillation/localization without a power supply" w
 
 ### 6.2 Model Composition and Role Allocation
 
-Among infinitely many circuit topologies, we divide our investigation into three roles based on **conservativeness, symmetry/threshold, and self-resonance vs. external drive**:
+Among infinitely many circuit topologies, we divide our investigation into three roles based on **conservativeness, symmetry/threshold, and self-oscillation/self-resonance vs. external drive**:
 
 | Role | Model Name | Circuit Elements | Power / Drive | Conservativeness | Primary Purpose |
 | --- | --- | --- | --- | --- | --- |
-| **Intuitive Model A** | **Esaki diode oscillator** | Tunnel diode (N-shaped negative resistance) + LC | DC bias required (~0.1–0.3 V) | Dissipative (limit cycle) | Understanding minimal (2-terminal) self-resonance and frequency locking |
+| **Intuitive Model A** | **Esaki diode oscillator** | Tunnel diode (N-shaped negative resistance) + LC | DC bias required (e.g., ~0.1–0.3 V) | Dissipative (limit cycle) | Understanding minimal (2-terminal) self-oscillation and frequency selection |
 | **Intuitive Model B** | **Crystal (germanium) radio** | LC tuning circuit + Ge diode (detector) | Battery-free (driven by external radio waves) | Open, driven dissipative | Intuition for frequency selection (LC tuning) and nonlinear detection |
-| **Primary Model** | **Ideal lossless NLTL** | **Varactor $C_d(V)$** / **Josephson junction $L_d(I)$** | **No power supply** (initial pulse only) | **Ideal lossless model** ($R=0, G=0$) | Exploring potential self-localization without walls/resistance and measuring $\omega_{\mathrm{NLTL}}(A)$ |
+| **Primary Model** | **Ideal lossless NLTL** | **Varactor $C_d(V)$** / **Josephson junction $L_d(I)$** | **No power supply** (initial pulse only) | **Ideal lossless model** ($R=0, G=0$) | Exploring potential self-localization without walls/resistance and defining $\omega_{\mathrm{NLTL}}(A)$ for future verification |
 
 #### (1) Intuitive Model A: Esaki Diode Oscillator (Textbook Model)
 
-* **Role:** While transistors and FETs are widely used in practical oscillators, the Esaki (tunnel) diode is a useful textbook model for understanding oscillation driven by quantum-tunneling negative differential resistance.
+* **Role:** While transistors and FETs are widely used in practical oscillators, the Esaki (tunnel) diode is a useful textbook model for understanding self-oscillation driven by quantum-tunneling negative differential resistance.
 * **Reference approximation (Van der Pol type):**
 
 $$\frac{d^2 V}{dt^2} - \mu(1 - V^2)\frac{dV}{dt} + \omega_0^2 V = 0$$
@@ -269,8 +272,14 @@ $$C_d(V) = \frac{dQ}{dV} = \frac{C_0}{\left(1 + \frac{V}{V_b}\right)^m}$$
 
 
 In an idealized reverse-biased varactor, leakage current and parasitic resistance are neglected to model conservative nonlinearity via voltage-dependent capacitance.
-2. **Josephson junction (nonlinear inductor):**
-Operates in the superconducting state ($R=0$), providing an ideal nonlinear inductor with the current–phase relation $I = I_c \sin(\varphi)$.
+2. **Josephson junction (nonlinear differential inductance $L_d(I)$):**
+Operates in the superconducting state ($R=0$). From the current–phase relation $I = I_c \sin\varphi$ and flux linkage $\Phi = \frac{\Phi_0}{2\pi}\varphi$, the local differential inductance ($\cos\varphi \ne 0$) is:
+
+$$L_d(I) = \frac{d\Phi}{dI} = \frac{\Phi_0}{2\pi I_c \cos\varphi}$$
+
+
+
+(*Because expressing this purely in terms of current $I$ requires specifying a phase branch, the simulation in Section 6.3 uses the phase variable $\varphi_k$ directly as a state variable.*)
 
 
 
@@ -281,7 +290,7 @@ Operates in the superconducting state ($R=0$), providing an ideal nonlinear indu
 $$\frac{dI_k}{dt} = V_k - V_{k+1} - R I_k, \qquad \frac{dQ_k}{dt} = I_{k-1} - I_k - G V_k$$
 
 
-For $m \ne 1$, the charge $Q(V) = \int_0^V C_d(v)\,dv$ and its inverse $V(Q)$ have closed-form expressions:
+Under periodic boundaries with $G=0$, total charge $\sum_k Q_k$ is discretely conserved. For $m \ne 1$, the charge $Q(V) = \int_0^V C_d(v)\,dv$ and its inverse $V(Q)$ have closed-form expressions:
 $$Q(V) = \frac{V_b}{1 - m}\left[\left(1 + \frac{V}{V_b}\right)^{1-m} - 1\right], \qquad V(Q) = V_b\left[\left(1 + \frac{1 - m}{V_b} Q\right)^{\frac{1}{1-m}} - 1\right]$$
 
 
@@ -293,22 +302,22 @@ $$E = \sum_k \left( \frac{1}{2} I_k^2 + \int_0^{V_k} v C_d(v)\,dv \right) = \tex
 $$I_k = I_c \sin(\varphi_k - \varphi_{k+1}), \qquad E = \sum_k \left( \frac{1}{2} V_k^2 + I_c\bigl(1 - \cos(\varphi_k - \varphi_{k+1})\bigr) \right) = \text{const.}$$
 
 
-* **Time integration and initial condition:** We use the staggered leapfrog method with a Gaussian initial pulse $V_k(0) = A \exp\left(-\frac{(k - N/2)^2}{2 w^2}\right)$ centered at $N/2$. Nonlinear oscillation characteristics in Chapter 6 are denoted as the amplitude-dependent characteristic frequency $\omega_{\mathrm{NLTL}}(A)$, clearly separated from the quantum spectral gap $\Delta_{\mathrm{YM}}$ and waveguide cutoff $\Delta_{\mathrm{model}}$.
+* **Time integration and initial condition:** We use the staggered leapfrog method with a Gaussian initial pulse $V_k(0) = A \exp\left(-\frac{(k - N/2)^2}{2 w^2}\right)$ centered at $N/2$. The amplitude-dependent characteristic frequency $\omega_{\mathrm{NLTL}}(A)$ is **defined as a target for future FFT verification** and is clearly separated from the quantum spectral gap $\Delta_{\mathrm{YM}}$ and waveguide cutoff $\Delta_{\mathrm{model}}$.
 
 ### 6.4 Evaluation Metrics and Criteria for Self-Localization
 
-Because any spatial width $X(t)$ on a finite periodic lattice is automatically finite, **$X(t) < \infty$ alone does not prove self-localization**. We evaluate using the following combined criteria:
+Because any spatial width $X(t)$ on a finite periodic lattice is automatically finite, **$X(t) < \infty$ alone does not prove self-localization**. Furthermore, the circular center-of-mass width $X(t)$ can **become unstable when counter-propagating wave packets reach opposite sides of the periodic circle**. Future work will combine the inverse participation ratio (IPR), local energy retention, and spatiotemporal energy-density plots.
 
 | Metric | Definition | Caveats for Judging Self-Localization |
 | --- | --- | --- |
-| **Energy conservation ratio** | $E_{\text{ratio}} = E(T) / E(0)$ | Must converge toward $1.0$ as time step $\Delta t$ is refined under $R=0, G=0$. |
-| **Spatial width** | Periodic circular standard deviation $X(t)$ around the energy center of mass | Must verify whether width stays **constant as system size $N$ increases** (unstable if distribution approaches uniform). |
+| **Energy conservation ratio** | $E_{\text{ratio}} = E(T) / E(0)$ | Charge conservation and energy conservation are distinct. Verify convergence toward $1.0$ as $\Delta t$ is refined under $R=0, G=0$. |
+| **Spatial width** | Periodic circular standard deviation $X(t)$ around the energy center of mass | May become unstable for split packets or near-uniform distributions; do not interpret raw $X$ directly as nonlinear dispersion strength. |
 | **Maximum amplitude ratio** | $\max_k \lvert V_k(T) \rvert / A$ | Must be distinguished from transient peak recovery caused by re-interference across the periodic boundary. |
-| **Amplitude dependence** | Waveform and $\omega_{\mathrm{NLTL}}(A)$ across an amplitude-$A$ sweep | Must separate nonlinear effects via long-time evolution and $\Delta t$ convergence. |
+| **Amplitude dependence** | Waveform and $\omega_{\mathrm{NLTL}}(A)$ across an amplitude-$A$ sweep | FFT analysis has not yet been performed; remains a future verification target. |
 
 ### 6.5 Reference: Transfer Functions of Four Elements in Dissipative Systems
 
-For contrast with the ideal lossless NLTL, we summarize four elements when used as shunt nonlinear currents $I_{\text{nl}}(V)$:
+For contrast with the ideal lossless NLTL, we summarize simplified models of four elements when used as shunt nonlinear currents $I_{\text{nl}}(V)$ (*actual transistor characteristics depend on terminal conditions and biasing*):
 
 | Element | Transfer Function | Characteristics & Role |
 | --- | --- | --- |
@@ -317,11 +326,11 @@ For contrast with the ideal lossless NLTL, we summarize four elements when used 
 | **J-FET** | $I_D = I_{DSS}(1 - V_{GS}/V_P)^2$ | Quadratic polynomial; pinch-off voltage $V_P$ acts as an upper bound. |
 | **MOSFET** | $I_D = K(V_{GS} - V_{\text{th}})^2 \ (V_{GS} > V_{\text{th}})$ | Quadratic; clear threshold structure (zero below $V_{\text{th}}$). |
 
-### 6.6 Numerical Simulation Results: `scripts/nltl-conservative-sim.js` (`v0.3.1-draft`)
+### 6.6 Numerical Simulation Results: `scripts/nltl-conservative-sim.js` (`v0.3.1-draft` Run Data)
 
-Using Node.js with dimensionless parameters `width=6 (w=6)`, `Vb=1, m=0.5, Ic=1`, and `R=0, G=0` (ideal lossless condition), we ran four verification tests with the `v0.3.1-draft` **charge-conserving varactor update ($Q \leftrightarrow V$ analytical inverse)**.
+Using Node.js with dimensionless parameters `width=6 (w=6)`, `Vb=1, m=0.5, Ic=1`, and `R=0, G=0` (ideal lossless condition), we ran four verification tests with the **charge-conserving varactor update ($Q \leftrightarrow V$ analytical inverse)**.
 
-*Note:* `Status = OK` indicates the run completed without abort or `NaN`; it does not imply self-localization or a mass gap.
+*Note:* `Status = OK` indicates the run completed without abort or `NaN`; it does not imply self-localization or a mass gap. In the current script, `--R` applies only to `linear` and `varactor` (not `josephson`), while `--G` applies to all three models.
 
 #### (1) Amplitude Sweep Under Ideal Lossless Conditions (`R=0, G=0, N=128, dt=0.05, steps=2000, T=100.00`)
 
@@ -350,7 +359,7 @@ node scripts/nltl-conservative-sim.js --sweep
 
 #### (2) Time-Step (`dt`) Convergence Test for Varactor (`amp=0.9, N=128, T=100.00`)
 
-In `v0.3.0-draft`, the direct voltage update gave `E(T)/E(0) = 0.994433` (~0.557% loss). Switching to the charge-conserving update in `v0.3.1-draft` improved this to `1.000013`. Halving `dt` reduces the energy error by roughly a factor of 4 ($O(\Delta t^2)$), confirming that the earlier discrepancy came from the time-discretization/update scheme rather than floating-point cancellation.
+In `v0.3.0-draft`, the direct voltage update gave `E(T)/E(0) = 0.994433` (~0.557% loss). Changing to the charge-conserving update produced a major improvement to `1.000013`. Under these conditions, the energy error decreases as `dt` is refined, showing **a trend consistent with second-order accuracy ($O(\Delta t^2)$)**. Confirming the exact convergence order requires smaller time steps, unrounded values, and convergence checks on the numerical solution ($V_k, Q_k, I_k$) itself.
 
 | `dt` | `steps` | `T` | `E(T)/E(0)` | Error `|E(T)/E(0) - 1|` | `X(T)/X(0)` | `max|V|(T)/A` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -360,24 +369,24 @@ In `v0.3.0-draft`, the direct voltage update gave `E(T)/E(0) = 0.994433` (~0.557
 
 #### (3) System-Size (`N`) Dependence Test (`varactor, amp=0.9, dt=0.05, T=100.00`)
 
-| `N` | `E(T)/E(0)` | `X(T)/X(0)` | `max|V|(T)/A` | Physical Interpretation |
+| `N` | `E(T)/E(0)` | `X(T)/X(0)` | `max|V|(T)/A` | Interpretation & Caveats |
 | --- | --- | --- | --- | --- |
 | `128` | `1.000013` | `5.1497` | `0.5495` | Baseline (counter-propagating packets near boundary) |
 | `256` | `1.000014` | `5.2880` | `0.5587` | Before reaching boundary (free propagation) |
-| `512` | `1.000014` | `24.1588` | `0.5587` | `max|V|/A` matches `N=256`; `X` grows sharply as the packets continue spreading |
+| `512` | `1.000014` | `24.1588` | `0.5587` | `max|V|/A` matches `N=256`; `X` fluctuates strongly due to circular center-of-mass width behavior |
 
 #### (4) Long-Time (`T`) Evolution Test (`varactor, amp=0.9, N=256, dt=0.05`)
 
-| `T` | `steps` | `E(T)/E(0)` | `X(T)/X(0)` | `max|V|(T)/A` | Physical Interpretation |
+| `T` | `steps` | `E(T)/E(0)` | `X(T)/X(0)` | `max|V|(T)/A` | Interpretation & Caveats |
 | --- | --- | --- | --- | --- | --- |
 | `100.00` | `2000` | `1.000014` | `5.2880` | `0.5587` | Free propagation |
-| `300.00` | `6000` | `1.000042` | `13.8111` | `0.7544` | Waves wrapping around the periodic boundary collide and overlap |
-| `500.00` | `10000` | `0.999206` | `3.7510` | `0.8260` | Transient peak recovery via constructive interference (periodic recurrence) |
+| `300.00` | `6000` | `1.000042` | `13.8111` | `0.7544` | Consistent with collision/overlap across the periodic boundary |
+| `500.00` | `10000` | `0.999206` | `3.7510` | `0.8260` | Consistent with transient peak recovery via constructive interference (periodic recurrence) |
 
-#### (5) Conclusions from `v0.3.1-draft`
+#### (5) Conclusions at the Current Stage
 
-1. **Validity of the charge-conserving update:** All three models conserve energy accurately under ideal lossless conditions, and the varactor model exhibits second-order ($O(\Delta t^2)$) convergence.
-2. **Distinction from true self-localization:** Although `N=128` showed a **nonlinear dispersion suppression tendency** relative to the linear baseline, the jump to `X(T)/X(0) = 24.1588` at `N=512` and the recurrence behavior from `T=300` to `500` demonstrate that **under the current setup (Gaussian initial pulse + varactor $m=0.5, A=0.9$), steady self-localization in infinite space does not occur**; instead, wave packets split, propagate, and re-interfere across the periodic boundary.
+1. **Improvement from the charge-conserving update:** Changing the update scheme substantially reduced energy error under ideal lossless conditions, producing an error-reduction trend consistent with second-order accuracy as `dt` decreases.
+2. **Scoped conclusion on self-localization:** Within the tested initial conditions and finite periodic system, **insufficient numerical evidence was obtained to support sustained self-localization**. The observed behavior is consistent with wave-packet splitting, propagation, and re-interference across the periodic boundary. **Existence or non-existence of localized solutions in infinite space remains undetermined.**
 3. **Josephson dispersion tendency:** Under the tested conditions, spatial spreading increased with amplitude (`6.7204 → 7.0945`). Detailed analysis of the underlying dispersion mechanism remains for future work.
 4. **Weakly dissipative runs (`R, G > 0`):** Because direct damping of the phase variable `phi` was removed from the Josephson model, direct 3-model attenuation comparisons with `R > 0` are omitted.
 
@@ -421,7 +430,7 @@ node scripts/verify-yang-mills.js --help
 
 ```
 
-### A.3 Recorded Output (Default Conditions: `R0 = 0.84 fm`, `B^(1/4) = 145 MeV`, `Z0 = 1.84`)
+### A.3 Numerical Output (Default Conditions: `R0 = 0.84 fm`, `B^(1/4) = 145 MeV`, `Z0 = 1.84`)
 
 ```text
 === [PART 1] Cutoff & Cavity Verification (v0.2.0-draft) ===
@@ -486,9 +495,9 @@ Results at the reference size `R0 = 0.84 fm` can be grouped into **three physica
 
 * **Scope of comparison:** Even at the same `R0 = 0.84 fm`, a sphere's radius and a cube's side length give different volumes, and the cubic `TE101` mode has one zero mode index. Thus, the ordering above reflects eigenvalue magnitudes *under this specific comparison condition*, not physical stability of the geometries.
 * **Reading the color-dielectric sweep:** Increasing `mu_r` from `1` to `10^6` (with $\mu_r \varepsilon_r = 1$) raises `Z_eff` and drives the reflection coefficient **`Gamma` from `0.000000` toward `0.999998`** (a result of the specified impedance model, not a demonstration that color-electric fields in Yang–Mills theory obey the same reflection coefficient).
-* **Top priorities moving forward (`v0.3.1-draft` onwards):**
+* **Top priorities moving forward (`v0.3.2-draft` onwards):**
 1. Derive the radius-$R$ dependence of the classical Yang–Mills field energy $E_{\mathrm{YM}}[A(R)]$ directly, without assuming external boundaries or a bag constant $B$.
-2. In the ideal lossless NLTL of Chapter 6, explore alternative nonlinearities and soliton/breather initial conditions for steady self-localized solutions, and perform dispersion analysis and FFT spectrum checks on the Josephson model.
+2. In the ideal lossless NLTL of Chapter 6, introduce inverse participation ratio (IPR), spatiotemporal waveform $V_k(t)$ plots, and FFT analysis for $\omega_{\mathrm{NLTL}}(A)$, and explore soliton/breather initial conditions for steady self-localized solutions.
 
 
 
@@ -497,6 +506,6 @@ Results at the reference size `R0 = 0.84 fm` can be grouped into **three physica
 ## License and Disclaimer
 
 * **License:** MIT License (see [LICENSE](https://www.google.com/search?q=./LICENSE) for details).
-* **Disclaimer:** This document is a personal exploratory research draft (`v0.3.1-draft`). It does not claim to be a peer-reviewed paper or an official solution to the Clay Mathematics Institute Millennium Prize Problem.
+* **Disclaimer:** This document is a personal exploratory research draft (`v0.3.2-draft`). It does not claim to be a peer-reviewed paper or an official solution to the Clay Mathematics Institute Millennium Prize Problem.
 
 ```
