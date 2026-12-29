@@ -5,20 +5,21 @@
  * scripts/nltl-conservative-sim.js
  *
  * Conservative / Weakly-Dissipative Nonlinear Transmission Line (NLTL) Verification Script
- * for yang-mills-transmission-line-model (v0.3.0-draft)
+ * for yang-mills-transmission-line-model (v0.3.1-draft)
  *
  * Models (all dimensionless, L0 = 1, C0 = 1, v0 = 1, periodic boundary):
  *   1. linear     : Standard LC ladder (baseline dispersion)
- *   2. varactor   : Voltage-controlled capacitor C(V) = C0 / (1 + V/Vb)^m
+ *   2. varactor   : Voltage-controlled differential capacitor C_d(V) = dQ/dV = C0 / (1 + V/Vb)^m
+ *                   Charge-conserving update: dQ/dt = I_{k-1} - I_k - G * V_k, V = Q^{-1}(Q)
  *                   (Reverse-bias enforced: |amp| < Vb, aborts if V <= -Vb)
  *   3. josephson  : Nonlinear inductor via phase variable phi_k
  *                   I_k = Ic * sin(phi_k - phi_{k+1})
  *
  * Loss options (default: R=0, G=0 for ideal conservative system):
- *   --R <num> : Series resistance (inductor ESR / wire resistance / varactor Rs)
- *   --G <num> : Shunt conductance (capacitor dielectric loss tan(delta) approximation)
+ *   --R <num> : Series resistance (inductor ESR; applied to linear & varactor only)
+ *   --G <num> : Shunt conductance (dielectric loss approx on V_k)
  *
- * Time integrator: Staggered Leapfrog (semi-implicit damping when R > 0 or G > 0)
+ * Time integrator: Staggered Leapfrog
  * Zero external dependencies.
  */
 
@@ -28,7 +29,7 @@ function parseArgs(argv) {
     N: 128,            // number of LC nodes
     amp: 0.4,          // initial Gaussian pulse amplitude A
     width: 6.0,        // initial Gaussian pulse width w
-    dt: 0.05,          // time step (must satisfy CFL: dt < 1)
+    dt: 0.05,          // time step (linear baseline CFL: dt < 1)
     steps: 2000,       // number of integration steps
     Vb: 1.0,           // varactor built-in voltage (dimensionless)
     m: 0.5,            // varactor grading exponent (0.5 = abrupt junction)
@@ -75,6 +76,23 @@ function parseArgs(argv) {
   return opts;
 }
 
+function validateOpts(opts) {
+  const err = (msg) => {
+    console.error(`Invalid option: ${msg}`);
+    process.exit(1);
+  };
+  if (!Number.isInteger(opts.N) || opts.N < 4) err('--N must be an integer >= 4');
+  if (!Number.isFinite(opts.dt) || opts.dt <= 0) err('--dt must be > 0');
+  if (!Number.isInteger(opts.steps) || opts.steps < 1) err('--steps must be an integer >= 1');
+  if (!Number.isFinite(opts.width) || opts.width <= 0) err('--width must be > 0');
+  if (!Number.isFinite(opts.Vb) || opts.Vb <= 0) err('--Vb must be > 0');
+  if (!Number.isFinite(opts.m) || opts.m < 0) err('--m must be >= 0');
+  if (!Number.isFinite(opts.Ic) || opts.Ic <= 0) err('--Ic must be > 0');
+  if (!Number.isFinite(opts.R) || opts.R < 0) err('--R must be >= 0');
+  if (!Number.isFinite(opts.G) || opts.G < 0) err('--G must be >= 0');
+  if (!Number.isFinite(opts.amp)) err('--amp must be a finite number');
+}
+
 function printHelp() {
   console.log(`
 Usage: node scripts/nltl-conservative-sim.js [options]
@@ -84,12 +102,13 @@ Options:
   --N <int>        Number of lattice nodes               (default: 128)
   --amp <num>      Initial Gaussian pulse amplitude A    (default: 0.4)
   --width <num>    Initial Gaussian pulse width w        (default: 6.0)
-  --dt <num>       Time step dt (CFL requires dt < 1)    (default: 0.05)
+  --dt <num>       Time step dt (linear guideline < 1;   (default: 0.05)
+                   nonlinear models need dt checks)
   --steps <int>    Number of leapfrog steps              (default: 2000)
   --Vb <num>       Varactor built-in voltage Vb          (default: 1.0)
   --m <num>        Varactor grading exponent m           (default: 0.5)
   --Ic <num>       Josephson critical current Ic         (default: 1.0)
-  --R <num>        Series resistance (inductor ESR)      (default: 0.0)
+  --R <num>        Series resistance (linear/varactor)   (default: 0.0)
   --G <num>        Shunt conductance (dielectric loss)   (default: 0.0)
   --sweep          Sweep initial amplitude A             (default: false)
   --help, -h       Show this help message
@@ -116,7 +135,7 @@ function spatialWidthPeriodic(u) {
   if (sumU <= 0) return 0;
 
   const meanTheta = Math.atan2(sumSin, sumCos);
-  const center = ((meanTheta < 0 ? meanTheta + 2 * Math.PI : meanTheta) / twoPiOverN);
+  const center = (meanTheta < 0 ? meanTheta + 2 * Math.PI : meanTheta) / twoPiOverN;
 
   let varSum = 0;
   for (let k = 0; k < N; k++) {
@@ -127,6 +146,30 @@ function spatialWidthPeriodic(u) {
     varSum += w * d * d;
   }
   return Math.sqrt(varSum / sumU);
+}
+
+/**
+ * Varactor charge Q(V) = integral_0^V C0 / (1 + v/Vb)^m dv  (C0 = 1)
+ */
+function varactorQ(V, Vb, m) {
+  const u = 1 + V / Vb;
+  if (u <= 0) return NaN;
+  if (Math.abs(m - 1) < 1e-9) {
+    return Vb * Math.log(u);
+  }
+  return (Vb / (1 - m)) * (Math.pow(u, 1 - m) - 1);
+}
+
+/**
+ * Inverse varactor voltage V(Q)
+ */
+function varactorVFromQ(Q, Vb, m) {
+  if (Math.abs(m - 1) < 1e-9) {
+    return Vb * (Math.exp(Q / Vb) - 1);
+  }
+  const base = 1 + ((1 - m) / Vb) * Q;
+  if (base <= 1e-9) return NaN;
+  return Vb * (Math.pow(base, 1 / (1 - m)) - 1);
 }
 
 /**
@@ -216,8 +259,8 @@ function runLinear(opts, amp) {
 }
 
 /**
- * 2. Varactor NLTL: C(V) = C0 / (1 + V/Vb)^m
- *    Enforces reverse-bias condition V > -Vb
+ * 2. Varactor NLTL (charge-conserving update):
+ *    C_d(V) = dQ/dV = C0 / (1 + V/Vb)^m
  */
 function runVaractor(opts, amp) {
   const { N, width, dt, steps, Vb, m, R, G } = opts;
@@ -233,7 +276,11 @@ function runVaractor(opts, amp) {
   }
 
   const V = initGaussian(N, amp, width);
+  const Q = new Float64Array(N);
   const I = new Float64Array(N);
+  for (let k = 0; k < N; k++) {
+    Q[k] = varactorQ(V[k], Vb, m);
+  }
 
   const measure = () => {
     const u = new Float64Array(N);
@@ -261,13 +308,14 @@ function runVaractor(opts, amp) {
     }
     for (let k = 0; k < N; k++) {
       const km = (k - 1 + N) % N;
-      const denom = 1 + V[k] / Vb;
-      if (denom <= 1e-6) {
+      const qNext = Q[k] + dt * (I[km] - I[k] - G * V[k]);
+      const vNext = varactorVFromQ(qNext, Vb, m);
+      if (!Number.isFinite(vNext) || vNext <= -Vb + 1e-6) {
         status = `ABORT (V <= -Vb at step ${s})`;
         break;
       }
-      const Ck = Math.pow(denom, -m);
-      V[k] = (V[k] + (dt / Ck) * (I[km] - I[k])) / (1 + (dt * G) / Ck);
+      Q[k] = qNext;
+      V[k] = vNext;
     }
     if (status !== 'OK') break;
   }
@@ -291,11 +339,11 @@ function runVaractor(opts, amp) {
 
 /**
  * 3. Josephson Junction NLTL (phase variable phi_k)
- *    Note: In ideal superconducting state R=0, G=0. When R>0 or G>0 are passed
- *    for comparison, G acts as shunt conductance on V_k and R damps the phase drift.
+ *    Note: Ideal superconducting state uses R=0, G=0.
+ *    Shunt conductance G acts on V_k; R is not applied directly to phi_k.
  */
 function runJosephson(opts, amp) {
-  const { N, width, dt, steps, Ic, R, G } = opts;
+  const { N, width, dt, steps, Ic, G } = opts;
   const V = initGaussian(N, amp, width);
   const phi = new Float64Array(N);
 
@@ -318,14 +366,11 @@ function runJosephson(opts, amp) {
 
   const m0 = measure();
   const invG = 1 / (1 + dt * G);
-  const dampR = 1 / (1 + 0.5 * dt * R);
 
   for (let s = 0; s < steps; s++) {
-    // 1. Update phi by half step
     for (let k = 0; k < N; k++) {
       phi[k] += 0.5 * dt * V[k];
     }
-    // 2. Update V using Josephson current I_k = Ic * sin(phi_k - phi_{k+1})
     for (let k = 0; k < N; k++) {
       const km = (k - 1 + N) % N;
       const kp = (k + 1) % N;
@@ -333,9 +378,8 @@ function runJosephson(opts, amp) {
       const Ik = Ic * Math.sin(phi[k] - phi[kp]);
       V[k] = (V[k] + dt * (Ikm - Ik)) * invG;
     }
-    // 3. Complete phi step (with optional series resistance R damping)
     for (let k = 0; k < N; k++) {
-      phi[k] = (phi[k] + 0.5 * dt * V[k]) * dampR;
+      phi[k] += 0.5 * dt * V[k];
     }
   }
 
@@ -366,14 +410,15 @@ function main() {
     printHelp();
     return;
   }
+  validateOpts(opts);
 
   const T = opts.dt * opts.steps;
-  console.log('=== Conservative / Weakly-Dissipative NLTL Verification (v0.3.0-draft) ===');
+  console.log('=== Conservative / Weakly-Dissipative NLTL Verification (v0.3.1-draft) ===');
   console.log(
     `Params: N=${opts.N}, width=${opts.width}, dt=${opts.dt}, steps=${opts.steps} (T=${T.toFixed(2)})`
   );
   console.log(
-    `Losses: R=${opts.R} (ESR), G=${opts.G} (dielectric loss approx)`
+    `Losses: R=${opts.R} (ESR; linear/varactor only), G=${opts.G} (shunt conductance on V_k)`
   );
   if (opts.R > 0 || opts.G > 0) {
     console.log(
@@ -381,9 +426,10 @@ function main() {
     );
   }
   console.log(
-    `Varactor: Vb=${opts.Vb}, m=${opts.m} (reverse-bias enforced: |amp| < Vb)`
+    `Varactor: Vb=${opts.Vb}, m=${opts.m} (charge-conserving update, |amp| < Vb)`
   );
   console.log(`Josephson: Ic=${opts.Ic} (phase variable phi_k)`);
+  console.log('Note: Status "OK" means completed without abort/NaN (not proof of localization).');
   console.log('');
 
   const modes = opts.mode === 'all' ? ['linear', 'varactor', 'josephson'] : [opts.mode];
